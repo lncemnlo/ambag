@@ -1,0 +1,19 @@
+# Secrets: never commit real environment files
+.env
+.env.*
+!.env.example
+
+# Java build output
+target/
+
+# Node / Vite
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
