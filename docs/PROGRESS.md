@@ -1,13 +1,13 @@
 # Ambag — Progress
 
-Last updated: 2026-12-01
+Last updated: 2026-12-05
 
 ## Milestones
 
 | # | Milestone | Status | Done on | Notes |
 |---|---|---|---|---|
 | M0 | Foundations | Done | 2026-12-01 | Spring Boot 4 (Java 25) API with Spring Data JPA, Bean Validation and a Flyway migration on PostgreSQL 17 (groups and members, case-insensitive unique member names); create/list groups and add members with problem-details errors; split calculator and settle-up planner as pure, tested logic; React + Vite app to create groups and add people. 19 API tests (10 for the money logic, including 3,000 randomized cases; 9 against a real PostgreSQL database); 8 Vitest tests. CI for both. Checked in the browser with the real API: create group, add people, duplicate name refused. |
-| M1 | Expenses and balances | Pending | | Record expenses, balances, suggested payments, settle up |
+| M1 | Expenses and balances | In progress | | API done (2026-12-05): Flyway V2 adds `expenses` and `expense_shares` (amount range checked by the database); record an expense split equally among chosen members, list expenses, and balances with suggested payments, using the M0 money logic. 8 new API tests against PostgreSQL (27 in all). Still to do: the web screens, recording payments (settle up). |
 | M2 | Custom splits | Pending | | |
 | M3 | Release | Pending | | |
 
