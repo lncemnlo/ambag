@@ -10,6 +10,30 @@ export interface Group {
   members: Member[];
 }
 
+export interface Expense {
+  id: number;
+  description: string;
+  amountCentavos: number;
+  /** Member id of who paid. */
+  paidBy: number;
+  /** "2026-12-12": a day, not a moment, so it has no time zone. */
+  spentOn: string;
+  shares: { memberId: number; shareCentavos: number }[];
+}
+
+export interface Balances {
+  /** Positive: the group owes this person. Negative: they owe the group. */
+  members: { memberId: number; name: string; balanceCentavos: number }[];
+  /** The fewest payments that settle everyone. */
+  payments: {
+    fromMemberId: number;
+    fromName: string;
+    toMemberId: number;
+    toName: string;
+    amountCentavos: number;
+  }[];
+}
+
 /** RFC 7807 problem details from the API, with per-field messages for 400s. */
 export class ApiError extends Error {
   readonly status: number;
@@ -50,6 +74,8 @@ export const api = {
   listGroups: () => request<Group[]>('/api/groups'),
   createGroup: (name: string) =>
     request<Group>('/api/groups', { method: 'POST', body: JSON.stringify({ name }) }),
+  listExpenses: (groupId: number) => request<Expense[]>(`/api/groups/${groupId}/expenses`),
+  getBalances: (groupId: number) => request<Balances>(`/api/groups/${groupId}/balances`),
   addMember: (groupId: number, name: string) =>
     request<Member>(`/api/groups/${groupId}/members`, {
       method: 'POST',

@@ -33,6 +33,25 @@ describe('GroupsPage', () => {
     expect(screen.getByRole('list', { name: 'People in Unit 4B' })).toHaveTextContent('Ana');
   });
 
+  it('loads the expenses only when they are opened', async () => {
+    const fetchMock = mockFetch((url) => ({
+      body: url.endsWith('/balances')
+        ? { members: [], payments: [] }
+        : url.endsWith('/expenses')
+          ? []
+          : [house],
+    }));
+    const user = userEvent.setup();
+    render(<GroupsPage />);
+
+    const toggle = await screen.findByRole('button', { name: 'Show expenses for Unit 4B' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await user.click(toggle);
+
+    expect(await screen.findByText('No expenses yet.')).toBeInTheDocument();
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('creates a group and shows it first', async () => {
     const fetchMock = mockFetch((_url, init) =>
       init?.method === 'POST'

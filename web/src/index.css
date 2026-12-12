@@ -43,6 +43,7 @@ body {
 }
 h1,
 h2,
+h3,
 p {
   margin: 0;
 }
@@ -151,6 +152,46 @@ button:focus-visible {
 }
 .inline-form .error {
   flex-basis: 100%;
+}
+
+.toggle {
+  justify-self: start;
+}
+.expenses {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+h3 {
+  font-size: 0.95rem;
+}
+h3:not(:first-child) {
+  margin-top: 8px;
+}
+.lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.lines li:last-child {
+  border-bottom: 0;
+}
+.amount {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.detail {
+  display: block;
+  color: var(--muted);
+  font-size: 0.85rem;
 }
 
 .empty {

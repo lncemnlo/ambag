@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 
 import { api, ApiError, type Group } from './api';
+import { GroupExpenses } from './GroupExpenses';
 
 function AddMemberForm({ group, onAdded }: { group: Group; onAdded: (group: Group) => void }) {
   const [name, setName] = useState('');
@@ -47,6 +48,29 @@ function AddMemberForm({ group, onAdded }: { group: Group; onAdded: (group: Grou
         </p>
       ) : null}
     </form>
+  );
+}
+
+/** Expenses load only when opened, so a long list of groups stays quick. */
+function ExpensesToggle({ group }: { group: Group }) {
+  const [open, setOpen] = useState(false);
+  const panelId = `expenses-${group.id}`;
+  return (
+    <>
+      <button
+        type="button"
+        className="toggle"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen(!open)}
+      >
+        {open ? 'Hide expenses' : 'Show expenses'}{' '}
+        <span className="visually-hidden">for {group.name}</span>
+      </button>
+      <div id={panelId} hidden={!open}>
+        {open ? <GroupExpenses group={group} /> : null}
+      </div>
+    </>
   );
 }
 
@@ -152,6 +176,7 @@ export function GroupsPage() {
                 <p className="muted">No one yet. Add the people who share expenses.</p>
               )}
               <AddMemberForm group={group} onAdded={replace} />
+              {group.members.length ? <ExpensesToggle group={group} /> : null}
             </li>
           ))}
         </ul>
