@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { AddExpenseForm } from './AddExpenseForm';
 import { api, ApiError, type Balances, type Expense, type Group } from './api';
 import { formatDay } from './dates';
 import { formatPeso } from './money';
@@ -14,12 +15,18 @@ function balanceText(centavos: number): string {
 export function GroupExpenses({ group }: { group: Group }) {
   const [data, setData] = useState<{ expenses: Expense[]; balances: Balances } | null>(null);
   const [error, setError] = useState('');
+  const [added, setAdded] = useState('');
+  // Goes up after adding an expense, to load the new balances.
+  const [version, setVersion] = useState(0);
+  const people = group.members.length;
 
   useEffect(() => {
     let current = true;
     Promise.all([api.listExpenses(group.id), api.getBalances(group.id)])
       .then(([expenses, balances]) => {
-        if (current) setData({ expenses, balances });
+        if (!current) return;
+        setData({ expenses, balances });
+        setError('');
       })
       .catch((e: unknown) => {
         if (current) setError(e instanceof ApiError ? e.message : "Couldn't load the expenses.");
@@ -27,7 +34,7 @@ export function GroupExpenses({ group }: { group: Group }) {
     return () => {
       current = false;
     };
-  }, [group.id]);
+  }, [group.id, people, version]);
 
   if (error) {
     return (
@@ -41,11 +48,32 @@ export function GroupExpenses({ group }: { group: Group }) {
   const { expenses, balances } = data;
   const nameOf = (id: number) => group.members.find((m) => m.id === id)?.name ?? 'Someone';
 
+  const form = (
+    <>
+      <AddExpenseForm
+        group={group}
+        onAdded={(expense) => {
+          setAdded(`Added ${expense.description}, ${formatPeso(expense.amountCentavos)}.`);
+          setVersion((v) => v + 1);
+        }}
+      />
+      <p aria-live="polite" className="added">
+        {added}
+      </p>
+    </>
+  );
+
   if (expenses.length === 0) {
-    return <p className="muted">No expenses yet.</p>;
+    return (
+      <div className="expenses">
+        {form}
+        <p className="muted">No expenses yet.</p>
+      </div>
+    );
   }
   return (
     <div className="expenses">
+      {form}
       <h3>Settle up</h3>
       {balances.payments.length ? (
         <ul className="lines" aria-label="Payments to settle up">

@@ -21,6 +21,14 @@ export interface Expense {
   shares: { memberId: number; shareCentavos: number }[];
 }
 
+export interface ExpenseInput {
+  description: string;
+  amountCentavos: number;
+  paidBy: number;
+  splitWith: number[];
+  spentOn: string;
+}
+
 export interface Balances {
   /** Positive: the group owes this person. Negative: they owe the group. */
   members: { memberId: number; name: string; balanceCentavos: number }[];
@@ -75,6 +83,11 @@ export const api = {
   createGroup: (name: string) =>
     request<Group>('/api/groups', { method: 'POST', body: JSON.stringify({ name }) }),
   listExpenses: (groupId: number) => request<Expense[]>(`/api/groups/${groupId}/expenses`),
+  addExpense: (groupId: number, input: ExpenseInput) =>
+    request<Expense>(`/api/groups/${groupId}/expenses`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
   getBalances: (groupId: number) => request<Balances>(`/api/groups/${groupId}/balances`),
   addMember: (groupId: number, name: string) =>
     request<Member>(`/api/groups/${groupId}/members`, {
