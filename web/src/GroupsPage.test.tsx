@@ -37,7 +37,7 @@ describe('GroupsPage', () => {
     const fetchMock = mockFetch((url) => ({
       body: url.endsWith('/balances')
         ? { members: [], payments: [] }
-        : url.endsWith('/expenses')
+        : url.endsWith('/expenses') || url.endsWith('/payments')
           ? []
           : [house],
     }));

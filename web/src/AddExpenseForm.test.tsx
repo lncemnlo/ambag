@@ -103,6 +103,7 @@ describe('AddExpenseForm', () => {
   it('updates the list and balances after adding', async () => {
     vi.spyOn(api, 'listExpenses').mockResolvedValueOnce([]).mockResolvedValueOnce([groceries]);
     vi.spyOn(api, 'getBalances').mockResolvedValue({ members: [], payments: [] });
+    vi.spyOn(api, 'listPayments').mockResolvedValue([]);
     vi.spyOn(api, 'addExpense').mockResolvedValue(groceries);
     const user = userEvent.setup();
     render(<GroupExpenses group={house} />);

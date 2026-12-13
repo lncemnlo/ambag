@@ -29,6 +29,15 @@ export interface ExpenseInput {
   spentOn: string;
 }
 
+/** One member paid another back. */
+export interface Payment {
+  id: number;
+  fromMemberId: number;
+  toMemberId: number;
+  amountCentavos: number;
+  paidOn: string;
+}
+
 export interface Balances {
   /** Positive: the group owes this person. Negative: they owe the group. */
   members: { memberId: number; name: string; balanceCentavos: number }[];
@@ -75,6 +84,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       problem.errors,
     );
   }
+  // 204: done, with nothing to send back.
+  if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
 
@@ -89,6 +100,14 @@ export const api = {
       body: JSON.stringify(input),
     }),
   getBalances: (groupId: number) => request<Balances>(`/api/groups/${groupId}/balances`),
+  listPayments: (groupId: number) => request<Payment[]>(`/api/groups/${groupId}/payments`),
+  recordPayment: (groupId: number, input: Omit<Payment, 'id'>) =>
+    request<Payment>(`/api/groups/${groupId}/payments`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  undoPayment: (groupId: number, paymentId: number) =>
+    request<void>(`/api/groups/${groupId}/payments/${paymentId}`, { method: 'DELETE' }),
   addMember: (groupId: number, name: string) =>
     request<Member>(`/api/groups/${groupId}/members`, {
       method: 'POST',

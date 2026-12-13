@@ -231,10 +231,28 @@ h3:not(:first-child) {
 }
 .lines li {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
   padding: 8px 0;
   border-bottom: 1px solid var(--line);
+}
+.lines li > span:first-child {
+  flex: 1 1 110px;
+}
+.pay-form {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pay-form label,
+.pay-form .error {
+  flex-basis: 100%;
+  font-size: 0.9rem;
+}
+.pay-form input {
+  flex: 1 1 120px;
 }
 .lines li:last-child {
   border-bottom: 0;

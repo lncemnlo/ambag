@@ -33,6 +33,7 @@ const groceries: Expense = {
 function mockApi(expenses: Expense[], balances: Balances) {
   vi.spyOn(api, 'listExpenses').mockResolvedValue(expenses);
   vi.spyOn(api, 'getBalances').mockResolvedValue(balances);
+  vi.spyOn(api, 'listPayments').mockResolvedValue([]);
 }
 
 describe('GroupExpenses', () => {
