@@ -79,6 +79,8 @@ payments        id, group_id, from_member, to_member, amount_centavos, paid_on  
 | POST | `/api/groups/{id}/expenses` | Record an expense | M1 |
 | GET | `/api/groups/{id}/balances` | Balances and suggested payments | M1 |
 | POST | `/api/groups/{id}/payments` | Record a settle-up | M1 |
+| GET | `/api/groups/{id}/payments` | List settle-ups, newest first | M1 |
+| DELETE | `/api/groups/{id}/payments/{paymentId}` | Undo a settle-up recorded by mistake | M1 |
 
 ## 9. Milestones
 

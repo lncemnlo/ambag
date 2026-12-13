@@ -35,8 +35,29 @@ public final class ExpenseDtos {
             LocalDate spentOn,
             List<ShareResponse> shares) {}
 
-    /** FR-04: balance = paid - shares. Positive means the group owes this person. */
-    public record MemberBalance(long memberId, String name, long paidCentavos, long shareCentavos, long balanceCentavos) {}
+    public record RecordPaymentRequest(
+            @NotNull(message = "Choose who paid.") Long fromMemberId,
+            @NotNull(message = "Choose who was paid.") Long toMemberId,
+            @NotNull(message = "Enter the amount.")
+                    @Min(value = 1, message = "Enter an amount of at least PHP 0.01.")
+                    @Max(value = 1_000_000_000L, message = "The amount can't be more than PHP 10,000,000.00.")
+                    Long amountCentavos,
+            LocalDate paidOn) {}
+
+    public record PaymentResponse(long id, long fromMemberId, long toMemberId, long amountCentavos, LocalDate paidOn) {}
+
+    /**
+     * FR-04: balance = paid - shares + payments sent - payments received. Positive means the group
+     * owes this person.
+     */
+    public record MemberBalance(
+            long memberId,
+            String name,
+            long paidCentavos,
+            long shareCentavos,
+            long sentCentavos,
+            long receivedCentavos,
+            long balanceCentavos) {}
 
     public record SuggestedPayment(long fromMemberId, String fromName, long toMemberId, String toName, long amountCentavos) {}
 

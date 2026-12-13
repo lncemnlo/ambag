@@ -4,6 +4,8 @@ import dev.lncemnlo.ambag.expense.ExpenseDtos.AddExpenseRequest;
 import dev.lncemnlo.ambag.expense.ExpenseDtos.BalancesResponse;
 import dev.lncemnlo.ambag.expense.ExpenseDtos.ExpenseResponse;
 import dev.lncemnlo.ambag.expense.ExpenseDtos.MemberBalance;
+import dev.lncemnlo.ambag.expense.ExpenseDtos.PaymentResponse;
+import dev.lncemnlo.ambag.expense.ExpenseDtos.RecordPaymentRequest;
 import dev.lncemnlo.ambag.expense.ExpenseDtos.ShareResponse;
 import dev.lncemnlo.ambag.expense.ExpenseDtos.SuggestedPayment;
 import dev.lncemnlo.ambag.money.SettlementPlanner;
@@ -19,7 +21,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Records expenses and works out balances. Plain SQL: the money rules live in {@code money}. */
+/** Records expenses and payments, and works out balances. Plain SQL: the money rules live in {@code money}. */
 @Service
 public class ExpenseService {
 
@@ -96,6 +98,53 @@ public class ExpenseService {
                 groupId);
     }
 
+    /** One member paid another back (F7). Part of what's owed is fine, and so is paying ahead. */
+    @Transactional
+    public PaymentResponse recordPayment(long groupId, RecordPaymentRequest request) {
+        Map<Long, String> members = membersOf(groupId);
+        if (!members.containsKey(request.fromMemberId()) || !members.containsKey(request.toMemberId())) {
+            throw notInGroup("Both people have to be in this group.");
+        }
+        if (request.fromMemberId().equals(request.toMemberId())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Same person", "Choose two different people.");
+        }
+        LocalDate paidOn = request.paidOn() != null ? request.paidOn() : LocalDate.now();
+        Long id = jdbc.queryForObject(
+                "INSERT INTO payments (group_id, from_member, to_member, amount_centavos, paid_on)"
+                        + " VALUES (?, ?, ?, ?, ?) RETURNING id",
+                Long.class,
+                groupId,
+                request.fromMemberId(),
+                request.toMemberId(),
+                request.amountCentavos(),
+                paidOn);
+        return new PaymentResponse(id, request.fromMemberId(), request.toMemberId(), request.amountCentavos(), paidOn);
+    }
+
+    /** Newest first (by date, then by when it was recorded). */
+    @Transactional(readOnly = true)
+    public List<PaymentResponse> listPayments(long groupId) {
+        membersOf(groupId); // 404 for an unknown group
+        return jdbc.query(
+                "SELECT id, from_member, to_member, amount_centavos, paid_on FROM payments"
+                        + " WHERE group_id = ? ORDER BY paid_on DESC, id DESC",
+                (rs, n) -> new PaymentResponse(
+                        rs.getLong("id"),
+                        rs.getLong("from_member"),
+                        rs.getLong("to_member"),
+                        rs.getLong("amount_centavos"),
+                        rs.getObject("paid_on", LocalDate.class)),
+                groupId);
+    }
+
+    @Transactional
+    public void deletePayment(long groupId, long paymentId) {
+        int deleted = jdbc.update("DELETE FROM payments WHERE id = ? AND group_id = ?", paymentId, groupId);
+        if (deleted == 0) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Payment not found", "It may have been undone already.");
+        }
+    }
+
     /** FR-04 and FR-05: each member's net balance and the fewest payments that settle everyone. */
     @Transactional(readOnly = true)
     public BalancesResponse balances(long groupId) {
@@ -106,14 +155,21 @@ public class ExpenseService {
                 "SELECT s.member_id, SUM(s.share_centavos) FROM expense_shares s"
                         + " JOIN expenses e ON e.id = s.expense_id WHERE e.group_id = ? GROUP BY s.member_id",
                 groupId);
+        Map<Long, Long> sent = sumBy(
+                "SELECT from_member, SUM(amount_centavos) FROM payments WHERE group_id = ? GROUP BY from_member", groupId);
+        Map<Long, Long> received = sumBy(
+                "SELECT to_member, SUM(amount_centavos) FROM payments WHERE group_id = ? GROUP BY to_member", groupId);
 
         List<MemberBalance> rows = new ArrayList<>();
         Map<Long, Long> net = new LinkedHashMap<>();
         members.forEach((id, name) -> {
             long p = paid.getOrDefault(id, 0L);
             long s = owed.getOrDefault(id, 0L);
-            rows.add(new MemberBalance(id, name, p, s, p - s));
-            net.put(id, p - s);
+            long out = sent.getOrDefault(id, 0L);
+            long in = received.getOrDefault(id, 0L);
+            long balance = p - s + out - in;
+            rows.add(new MemberBalance(id, name, p, s, out, in, balance));
+            net.put(id, balance);
         });
         List<SuggestedPayment> payments = SettlementPlanner.plan(net).stream()
                 .map(pay -> new SuggestedPayment(
