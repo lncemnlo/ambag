@@ -1,7 +1,7 @@
 package dev.lncemnlo.ambag.expense;
 
-import dev.lncemnlo.ambag.expense.ExpenseDtos.AddExpenseRequest;
 import dev.lncemnlo.ambag.expense.ExpenseDtos.BalancesResponse;
+import dev.lncemnlo.ambag.expense.ExpenseDtos.ExpenseRequest;
 import dev.lncemnlo.ambag.expense.ExpenseDtos.ExpenseResponse;
 import dev.lncemnlo.ambag.expense.ExpenseDtos.PaymentResponse;
 import dev.lncemnlo.ambag.expense.ExpenseDtos.RecordPaymentRequest;
@@ -30,7 +30,7 @@ public class ExpenseController {
     }
 
     @PostMapping("/expenses")
-    public ResponseEntity<ExpenseResponse> add(@PathVariable long groupId, @Valid @RequestBody AddExpenseRequest request) {
+    public ResponseEntity<ExpenseResponse> add(@PathVariable long groupId, @Valid @RequestBody ExpenseRequest request) {
         ExpenseResponse expense = service.add(groupId, request);
         return ResponseEntity.created(URI.create("/api/groups/" + groupId + "/expenses")).body(expense);
     }

@@ -1,12 +1,14 @@
 package dev.lncemnlo.ambag.expense;
 
-import dev.lncemnlo.ambag.expense.ExpenseDtos.AddExpenseRequest;
 import dev.lncemnlo.ambag.expense.ExpenseDtos.BalancesResponse;
+import dev.lncemnlo.ambag.expense.ExpenseDtos.ExpenseRequest;
 import dev.lncemnlo.ambag.expense.ExpenseDtos.ExpenseResponse;
 import dev.lncemnlo.ambag.expense.ExpenseDtos.MemberBalance;
+import dev.lncemnlo.ambag.expense.ExpenseDtos.Part;
 import dev.lncemnlo.ambag.expense.ExpenseDtos.PaymentResponse;
 import dev.lncemnlo.ambag.expense.ExpenseDtos.RecordPaymentRequest;
 import dev.lncemnlo.ambag.expense.ExpenseDtos.ShareResponse;
+import dev.lncemnlo.ambag.expense.ExpenseDtos.SplitType;
 import dev.lncemnlo.ambag.expense.ExpenseDtos.SuggestedPayment;
 import dev.lncemnlo.ambag.money.SettlementPlanner;
 import dev.lncemnlo.ambag.money.SplitCalculator;
@@ -15,7 +17,9 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -32,43 +36,102 @@ public class ExpenseService {
     }
 
     @Transactional
-    public ExpenseResponse add(long groupId, AddExpenseRequest request) {
+    public ExpenseResponse add(long groupId, ExpenseRequest request) {
         Map<Long, String> members = membersOf(groupId);
-        if (!members.containsKey(request.paidBy())) {
-            throw notInGroup("The person who paid isn't in this group.");
-        }
-        List<Long> splitWith = request.splitWith().stream().distinct().sorted().toList();
-        if (splitWith.size() != request.splitWith().size()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Person listed twice", "Each person can only be in a split once.");
-        }
-        if (!members.keySet().containsAll(splitWith)) {
-            throw notInGroup("Everyone in the split has to be in this group.");
-        }
-
-        // FR-03: sorted by member id, so the leftover centavos always go to the same people.
-        Map<Long, Long> shares = SplitCalculator.splitEqually(request.amountCentavos(), splitWith);
+        checkPayer(members, request);
+        SplitType type = splitTypeOf(request);
+        List<ShareResponse> shares = split(members, request);
         LocalDate spentOn = request.spentOn() != null ? request.spentOn() : LocalDate.now();
         String description = request.description().strip();
 
         Long id = jdbc.queryForObject(
-                "INSERT INTO expenses (group_id, paid_by, description, amount_centavos, spent_on)"
-                        + " VALUES (?, ?, ?, ?, ?) RETURNING id",
+                "INSERT INTO expenses (group_id, paid_by, description, amount_centavos, spent_on, split_type)"
+                        + " VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
                 Long.class,
                 groupId,
                 request.paidBy(),
                 description,
                 request.amountCentavos(),
-                spentOn);
-        shares.forEach((memberId, share) -> jdbc.update(
-                "INSERT INTO expense_shares (expense_id, member_id, share_centavos) VALUES (?, ?, ?)",
-                id,
-                memberId,
-                share));
+                spentOn,
+                type.name());
+        insertShares(id, shares);
+        return new ExpenseResponse(id, description, request.amountCentavos(), request.paidBy(), spentOn, type, shares);
+    }
 
-        List<ShareResponse> shareList = shares.entrySet().stream()
-                .map(e -> new ShareResponse(e.getKey(), e.getValue()))
+    private void insertShares(long expenseId, List<ShareResponse> shares) {
+        shares.forEach(share -> jdbc.update(
+                "INSERT INTO expense_shares (expense_id, member_id, share_centavos, weight) VALUES (?, ?, ?, ?)",
+                expenseId,
+                share.memberId(),
+                share.shareCentavos(),
+                share.weight()));
+    }
+
+    private static SplitType splitTypeOf(ExpenseRequest request) {
+        return request.splitType() != null ? request.splitType() : SplitType.EQUAL;
+    }
+
+    private static void checkPayer(Map<Long, String> members, ExpenseRequest request) {
+        if (!members.containsKey(request.paidBy())) {
+            throw notInGroup("The person who paid isn't in this group.");
+        }
+    }
+
+    /** What each person owes, sorted by member id so leftover centavos always go to the same people. */
+    private static List<ShareResponse> split(Map<Long, String> members, ExpenseRequest request) {
+        long amount = request.amountCentavos();
+        if (splitTypeOf(request) == SplitType.EQUAL) {
+            List<Long> ids = request.splitWith() != null ? request.splitWith() : List.of();
+            checkPeople(members, ids);
+            return toShares(SplitCalculator.splitEqually(amount, ids.stream().sorted().toList()), Map.of());
+        }
+
+        List<Part> parts = request.parts() != null ? request.parts() : List.of();
+        checkPeople(members, parts.stream().map(Part::memberId).toList());
+        Map<Long, Long> values = new TreeMap<>();
+        parts.forEach(part -> values.put(part.memberId(), part.value()));
+
+        if (request.splitType() == SplitType.SHARES) {
+            if (values.values().stream().anyMatch(v -> v < 1 || v > SplitCalculator.MAX_WEIGHT)) {
+                throw ApiException.onField("parts", "Use whole shares from 1 to 100.");
+            }
+            return toShares(SplitCalculator.splitByWeight(amount, values), values);
+        }
+        // Checked one by one before adding up, so the sum can't overflow.
+        if (values.values().stream().anyMatch(v -> v < 1 || v > amount)) {
+            throw ApiException.onField("parts", "Each amount has to be at least PHP 0.01 and no more than the total.");
+        }
+        long sum = values.values().stream().mapToLong(Long::longValue).sum();
+        if (sum != amount) {
+            throw ApiException.onField(
+                    "parts", "The amounts add up to " + peso(sum) + ", but the expense is " + peso(amount) + ".");
+        }
+        return toShares(values, Map.of());
+    }
+
+    private static List<ShareResponse> toShares(Map<Long, Long> shares, Map<Long, Long> weights) {
+        return shares.entrySet().stream()
+                .map(e -> new ShareResponse(
+                        e.getKey(),
+                        e.getValue(),
+                        weights.containsKey(e.getKey()) ? weights.get(e.getKey()).intValue() : null))
                 .toList();
-        return new ExpenseResponse(id, description, request.amountCentavos(), request.paidBy(), spentOn, shareList);
+    }
+
+    private static void checkPeople(Map<Long, String> members, List<Long> ids) {
+        if (ids.isEmpty()) {
+            throw ApiException.onField("splitWith", "Choose at least one person to split with.");
+        }
+        if (ids.stream().distinct().count() != ids.size()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Person listed twice", "Each person can only be in a split once.");
+        }
+        if (!members.keySet().containsAll(ids)) {
+            throw notInGroup("Everyone in the split has to be in this group.");
+        }
+    }
+
+    private static String peso(long centavos) {
+        return String.format(Locale.ROOT, "PHP %,d.%02d", centavos / 100, centavos % 100);
     }
 
     /** Newest first (by date, then by when it was recorded). */
@@ -77,16 +140,16 @@ public class ExpenseService {
         membersOf(groupId); // 404 for an unknown group
         Map<Long, List<ShareResponse>> sharesByExpense = new LinkedHashMap<>();
         jdbc.query(
-                "SELECT s.expense_id, s.member_id, s.share_centavos FROM expense_shares s"
+                "SELECT s.expense_id, s.member_id, s.share_centavos, s.weight FROM expense_shares s"
                         + " JOIN expenses e ON e.id = s.expense_id WHERE e.group_id = ? ORDER BY s.member_id",
                 rs -> {
                     sharesByExpense
                             .computeIfAbsent(rs.getLong(1), k -> new ArrayList<>())
-                            .add(new ShareResponse(rs.getLong(2), rs.getLong(3)));
+                            .add(new ShareResponse(rs.getLong(2), rs.getLong(3), rs.getObject(4, Integer.class)));
                 },
                 groupId);
         return jdbc.query(
-                "SELECT id, description, amount_centavos, paid_by, spent_on FROM expenses"
+                "SELECT id, description, amount_centavos, paid_by, spent_on, split_type FROM expenses"
                         + " WHERE group_id = ? ORDER BY spent_on DESC, id DESC",
                 (rs, n) -> new ExpenseResponse(
                         rs.getLong("id"),
@@ -94,6 +157,7 @@ public class ExpenseService {
                         rs.getLong("amount_centavos"),
                         rs.getLong("paid_by"),
                         rs.getObject("spent_on", LocalDate.class),
+                        SplitType.valueOf(rs.getString("split_type")),
                         sharesByExpense.getOrDefault(rs.getLong("id"), List.of())),
                 groupId);
     }
