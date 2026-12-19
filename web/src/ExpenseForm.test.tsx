@@ -2,9 +2,9 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { AddExpenseForm } from './AddExpenseForm';
 import { api, ApiError, type Expense, type Group } from './api';
 import { today } from './dates';
+import { ExpenseForm } from './ExpenseForm';
 import { GroupExpenses } from './GroupExpenses';
 
 afterEach(() => vi.restoreAllMocks());
@@ -26,15 +26,16 @@ const groceries: Expense = {
   amountCentavos: 125050,
   paidBy: 2,
   spentOn: '2026-12-12',
+  splitType: 'EQUAL',
   shares: [{ memberId: 2, shareCentavos: 125050 }],
 };
 
-describe('AddExpenseForm', () => {
+describe('ExpenseForm', () => {
   it('sends centavos, who paid and only the ticked people', async () => {
     const add = vi.spyOn(api, 'addExpense').mockResolvedValue(groceries);
-    const onAdded = vi.fn();
+    const onSaved = vi.fn();
     const user = userEvent.setup();
-    render(<AddExpenseForm group={house} onAdded={onAdded} />);
+    render(<ExpenseForm group={house} onSaved={onSaved} />);
 
     await user.type(screen.getByLabelText('What for'), 'Groceries');
     await user.type(screen.getByLabelText('Amount (₱)'), '1,250.50');
@@ -46,10 +47,11 @@ describe('AddExpenseForm', () => {
       description: 'Groceries',
       amountCentavos: 125050,
       paidBy: 2,
+      splitType: 'EQUAL',
       splitWith: [1, 2],
       spentOn: today(),
     });
-    expect(onAdded).toHaveBeenCalledWith(groceries);
+    expect(onSaved).toHaveBeenCalledWith(groceries);
     expect(screen.getByLabelText('What for')).toHaveValue('');
     expect(screen.getByLabelText('Who paid')).toHaveDisplayValue('Ben');
   });
@@ -57,7 +59,7 @@ describe('AddExpenseForm', () => {
   it('checks every field before calling the API', async () => {
     const add = vi.spyOn(api, 'addExpense');
     const user = userEvent.setup();
-    render(<AddExpenseForm group={house} onAdded={vi.fn()} />);
+    render(<ExpenseForm group={house} onSaved={vi.fn()} />);
 
     await user.type(screen.getByLabelText('Amount (₱)'), 'libre');
     for (const name of ['Ana', 'Ben', 'Cy']) {
@@ -78,7 +80,7 @@ describe('AddExpenseForm', () => {
       new ApiError('Check the fields.', 400, { amountCentavos: 'That is too much.' }),
     );
     const user = userEvent.setup();
-    render(<AddExpenseForm group={house} onAdded={vi.fn()} />);
+    render(<ExpenseForm group={house} onSaved={vi.fn()} />);
 
     await user.type(screen.getByLabelText('What for'), 'Yacht');
     await user.type(screen.getByLabelText('Amount (₱)'), '99999999');
@@ -91,7 +93,7 @@ describe('AddExpenseForm', () => {
   it('shows other problems as a message for the whole form', async () => {
     vi.spyOn(api, 'addExpense').mockRejectedValue(new ApiError("Couldn't reach the Ambag API.", 0));
     const user = userEvent.setup();
-    render(<AddExpenseForm group={house} onAdded={vi.fn()} />);
+    render(<ExpenseForm group={house} onSaved={vi.fn()} />);
 
     await user.type(screen.getByLabelText('What for'), 'Water');
     await user.type(screen.getByLabelText('Amount (₱)'), '50');
@@ -115,6 +117,76 @@ describe('AddExpenseForm', () => {
     const list = await screen.findByRole('list', { name: 'Expenses' });
     expect(within(list).getByText(/Groceries/)).toBeInTheDocument();
     expect(screen.getByText('Added Groceries, ₱1,250.50.')).toBeInTheDocument();
+  });
+});
+
+describe('custom splits', () => {
+  const fill = async (type: string, amounts: Record<string, string>) => {
+    render(<ExpenseForm group={house} onSaved={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText('What for'), 'Rent');
+    await userEvent.type(screen.getByLabelText('Amount (₱)'), '1000');
+    await userEvent.selectOptions(screen.getByLabelText('Split'), type);
+    for (const [name, text] of Object.entries(amounts)) {
+      await userEvent.clear(screen.getByRole('textbox', { name }));
+      if (text) await userEvent.type(screen.getByRole('textbox', { name }), text);
+    }
+  };
+  const submit = () => userEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+
+  it('sends exact amounts and leaves out anyone blank', async () => {
+    const add = vi.spyOn(api, 'addExpense').mockResolvedValue(groceries);
+    await fill('By exact amounts', { Ana: '750', Ben: '250.00' });
+    expect(screen.getByText('Adds up to ₱1,000.00.')).toBeInTheDocument();
+    await submit();
+    expect(add.mock.calls[0][1]).toMatchObject({
+      splitType: 'EXACT',
+      parts: [
+        { memberId: 1, value: 75000 },
+        { memberId: 2, value: 25000 },
+      ],
+    });
+    expect(add.mock.calls[0][1]).not.toHaveProperty('splitWith');
+  });
+
+  it('shows what is left and refuses amounts that do not add up', async () => {
+    const add = vi.spyOn(api, 'addExpense');
+    await fill('By exact amounts', { Ana: '750' });
+    expect(screen.getByText('₱250.00 left to split.')).toBeInTheDocument();
+    await submit();
+    expect(screen.getByText('The amounts have to add up to ₱1,000.00.')).toBeInTheDocument();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Ben' }), '300');
+    expect(screen.getByText('₱50.00 too much.')).toBeInTheDocument();
+    expect(add).not.toHaveBeenCalled();
+  });
+
+  it('sends shares, one each unless changed, and 0 leaves someone out', async () => {
+    const add = vi.spyOn(api, 'addExpense').mockResolvedValue(groceries);
+    await fill('By shares', { Ana: '2', Cy: '0' });
+    await submit();
+    expect(add.mock.calls[0][1]).toMatchObject({
+      splitType: 'SHARES',
+      parts: [
+        { memberId: 1, value: 2 },
+        { memberId: 2, value: 1 },
+      ],
+    });
+  });
+
+  it('names the person whose value needs fixing', async () => {
+    const add = vi.spyOn(api, 'addExpense');
+    await fill('By shares', { Ben: '1.5' });
+    await submit();
+    expect(screen.getByText(/^For Ben, enter a whole number/)).toBeInTheDocument();
+    expect(add).not.toHaveBeenCalled();
+  });
+
+  it("shows the API's message about the parts", async () => {
+    vi.spyOn(api, 'addExpense').mockRejectedValue(
+      new ApiError('Use whole shares.', 400, { parts: 'Use whole shares.' }),
+    );
+    await fill('By shares', {});
+    await submit();
+    expect(await screen.findByText('Use whole shares.')).toBeInTheDocument();
   });
 });
 

@@ -10,6 +10,9 @@ export interface Group {
   members: Member[];
 }
 
+/** EQUAL: the same each. EXACT: an amount each. SHARES: 2 pays twice as much as 1. */
+export type SplitType = 'EQUAL' | 'EXACT' | 'SHARES';
+
 export interface Expense {
   id: number;
   description: string;
@@ -18,14 +21,20 @@ export interface Expense {
   paidBy: number;
   /** "2026-12-12": a day, not a moment, so it has no time zone. */
   spentOn: string;
-  shares: { memberId: number; shareCentavos: number }[];
+  splitType: SplitType;
+  /** `weight` is only there when splitType is SHARES. */
+  shares: { memberId: number; shareCentavos: number; weight?: number }[];
 }
 
 export interface ExpenseInput {
   description: string;
   amountCentavos: number;
   paidBy: number;
-  splitWith: number[];
+  splitType: SplitType;
+  /** Who shares it, for an equal split. */
+  splitWith?: number[];
+  /** Each person's centavos (EXACT) or number of shares (SHARES). */
+  parts?: { memberId: number; value: number }[];
   spentOn: string;
 }
 
@@ -99,6 +108,13 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(input),
     }),
+  updateExpense: (groupId: number, expenseId: number, input: ExpenseInput) =>
+    request<Expense>(`/api/groups/${groupId}/expenses/${expenseId}`, {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    }),
+  deleteExpense: (groupId: number, expenseId: number) =>
+    request<void>(`/api/groups/${groupId}/expenses/${expenseId}`, { method: 'DELETE' }),
   getBalances: (groupId: number) => request<Balances>(`/api/groups/${groupId}/balances`),
   listPayments: (groupId: number) => request<Payment[]>(`/api/groups/${groupId}/payments`),
   recordPayment: (groupId: number, input: Omit<Payment, 'id'>) =>

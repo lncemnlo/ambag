@@ -49,6 +49,7 @@ beforeEach(() => {
       amountCentavos: 250100,
       paidBy: 1,
       spentOn: '2026-12-01',
+      splitType: 'EQUAL',
       shares: [],
     },
   ]);

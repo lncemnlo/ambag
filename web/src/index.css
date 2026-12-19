@@ -210,8 +210,43 @@ h3:not(:first-child) {
   height: 18px;
   accent-color: var(--accent);
 }
-.expense-form button {
-  justify-self: start;
+.split-type {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.expense-form .parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 8px 16px;
+}
+.expense-form .parts label {
+  justify-content: space-between;
+}
+.expense-form .parts label span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.expense-form .parts input {
+  width: 110px;
+  flex: none;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.parts p {
+  grid-column: 1 / -1;
+  font-size: 0.9rem;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.lines li > .expense-form,
+.lines li > .error {
+  flex-basis: 100%;
 }
 .expense-form button:disabled {
   opacity: 0.6;

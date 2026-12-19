@@ -24,6 +24,7 @@ const groceries: Expense = {
   amountCentavos: 100000,
   paidBy: 1,
   spentOn: '2026-12-12',
+  splitType: 'EQUAL',
   shares: [
     { memberId: 1, shareCentavos: 50000 },
     { memberId: 2, shareCentavos: 50000 },

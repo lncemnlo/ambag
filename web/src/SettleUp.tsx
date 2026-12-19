@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 
 import { api, ApiError, type Balances } from './api';
 import { today } from './dates';
-import { formatPeso, parsePeso } from './money';
+import { formatPeso, parsePeso, toPesoInput } from './money';
 
 type Suggested = Balances['payments'][number];
 
@@ -25,7 +25,7 @@ function SuggestedPayment({
 
   function start() {
     // Usually the whole amount; editable for part payments.
-    setAmount((amountCentavos / 100).toFixed(2));
+    setAmount(toPesoInput(amountCentavos));
     setError('');
     setOpen(true);
   }

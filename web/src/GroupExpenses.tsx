@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { AddExpenseForm } from './AddExpenseForm';
 import { api, ApiError, type Balances, type Expense, type Group, type Payment } from './api';
 import { formatDay } from './dates';
+import { ExpenseForm } from './ExpenseForm';
+import { ExpenseList } from './ExpenseList';
 import { formatPeso } from './money';
 import { SettleUp } from './SettleUp';
 
@@ -25,7 +26,9 @@ export function GroupExpenses({ group }: { group: Group }) {
   const [undoing, setUndoing] = useState(false);
   // Goes up after a change, to load the new balances.
   const [version, setVersion] = useState(0);
-  const people = group.members.length;
+  // Names too, so a renamed person shows up in the balances.
+  const people = group.members.map((m) => `${m.id}:${m.name}`).join();
+  const status = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     let current = true;
@@ -79,13 +82,13 @@ export function GroupExpenses({ group }: { group: Group }) {
 
   const form = (
     <>
-      <AddExpenseForm
+      <ExpenseForm
         group={group}
-        onAdded={(expense) =>
+        onSaved={(expense) =>
           changed(`Added ${expense.description}, ${formatPeso(expense.amountCentavos)}.`)
         }
       />
-      <p aria-live="polite" className="added">
+      <p ref={status} tabIndex={-1} aria-live="polite" className="added">
         {message}
       </p>
     </>
@@ -115,20 +118,16 @@ export function GroupExpenses({ group }: { group: Group }) {
       </ul>
 
       <h3>Expenses</h3>
-      <ul className="lines" aria-label="Expenses">
-        {expenses.map((e) => (
-          <li key={e.id}>
-            <span>
-              {e.description}
-              <span className="detail">
-                {nameOf(e.paidBy)} paid · {formatDay(e.spentOn)} · split with{' '}
-                {e.shares.map((s) => nameOf(s.memberId)).join(', ')}
-              </span>
-            </span>
-            <span className="amount">{formatPeso(e.amountCentavos)}</span>
-          </li>
-        ))}
-      </ul>
+      <ExpenseList
+        group={group}
+        expenses={expenses}
+        onChanged={changed}
+        onDeleted={(text) => {
+          changed(text);
+          // The button that was pressed is gone, so move focus somewhere useful.
+          status.current?.focus();
+        }}
+      />
 
       {payments.length ? (
         <>
