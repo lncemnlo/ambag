@@ -1,6 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { api, ApiError, type Group } from './api';
+import { EditPeople } from './EditPeople';
 import { GroupExpenses } from './GroupExpenses';
 
 function AddMemberForm({ group, onAdded }: { group: Group; onAdded: (group: Group) => void }) {
@@ -48,6 +49,56 @@ function AddMemberForm({ group, onAdded }: { group: Group; onAdded: (group: Grou
         </p>
       ) : null}
     </form>
+  );
+}
+
+/** Who is in the group, as a plain list or with fields to fix it. */
+function People({ group, onChanged }: { group: Group; onChanged: (group: Group) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [message, setMessage] = useState('');
+  const status = useRef<HTMLParagraphElement>(null);
+  const anyone = group.members.length > 0;
+
+  return (
+    <>
+      {!anyone ? (
+        <p className="muted">No one yet. Add the people who share expenses.</p>
+      ) : editing ? (
+        <EditPeople
+          group={group}
+          onChanged={(members, text) => {
+            // The row that had focus is gone after a removal.
+            if (members.length < group.members.length) status.current?.focus();
+            setMessage(text);
+            onChanged({ ...group, members });
+          }}
+        />
+      ) : (
+        <ul className="members" aria-label={`People in ${group.name}`}>
+          {group.members.map((m) => (
+            <li key={m.id}>{m.name}</li>
+          ))}
+        </ul>
+      )}
+      <p ref={status} tabIndex={-1} aria-live="polite" className="added">
+        {message}
+      </p>
+      <AddMemberForm group={group} onAdded={onChanged} />
+      {anyone ? (
+        <button
+          type="button"
+          className="toggle"
+          aria-expanded={editing}
+          onClick={() => {
+            setEditing(!editing);
+            setMessage('');
+          }}
+        >
+          {editing ? 'Done editing' : 'Edit people'}{' '}
+          <span className="visually-hidden">in {group.name}</span>
+        </button>
+      ) : null}
+    </>
   );
 }
 
@@ -152,7 +203,7 @@ export function GroupsPage() {
 
       {groups === null ? (
         <p className="muted">Loading groups…</p>
-      ) : groups.length === 0 ? (
+      ) : loadError ? null : groups.length === 0 ? (
         <div className="empty">
           <p>
             <strong>No groups yet.</strong>
@@ -166,16 +217,7 @@ export function GroupsPage() {
           {groups.map((group) => (
             <li key={group.id} className="card">
               <h2>{group.name}</h2>
-              {group.members.length ? (
-                <ul className="members" aria-label={`People in ${group.name}`}>
-                  {group.members.map((m) => (
-                    <li key={m.id}>{m.name}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="muted">No one yet. Add the people who share expenses.</p>
-              )}
-              <AddMemberForm group={group} onAdded={replace} />
+              <People group={group} onChanged={replace} />
               {group.members.length ? <ExpensesToggle group={group} /> : null}
             </li>
           ))}

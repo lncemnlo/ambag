@@ -9,7 +9,7 @@ type Handler = (url: string, init?: RequestInit) => { status?: number; body: unk
 function mockFetch(handler: Handler) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const { status = 200, body } = handler(url, init);
-    return new Response(JSON.stringify(body), { status });
+    return new Response(status === 204 ? null : JSON.stringify(body), { status });
   });
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
@@ -50,6 +50,52 @@ describe('GroupsPage', () => {
 
     expect(await screen.findByText('No expenses yet.')).toBeInTheDocument();
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('renames a person everywhere', async () => {
+    const fetchMock = mockFetch((_url, init) =>
+      init?.method === 'PUT' ? { body: { id: 1, name: 'Anna' } } : { body: [house] },
+    );
+    render(<GroupsPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit people in Unit 4B' }));
+    const name = screen.getByLabelText('Name for Ana');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Anna');
+    await userEvent.click(screen.getByRole('button', { name: 'Rename Ana' }));
+
+    expect(await screen.findByText('Renamed Ana to Anna.')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      '/api/groups/1/members/1',
+      expect.objectContaining({ method: 'PUT', body: '{"name":"Anna"}' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Done editing in Unit 4B' }));
+    expect(screen.getByRole('list', { name: 'People in Unit 4B' })).toHaveTextContent('Anna');
+  });
+
+  it('removes a person, or says why they have to stay', async () => {
+    let inUse = true;
+    mockFetch((_url, init) => {
+      if (init?.method !== 'DELETE') return { body: [house] };
+      return inUse
+        ? { status: 409, body: { detail: "Ana is in this group's expenses or payments." } }
+        : { status: 204, body: null };
+    });
+    render(<GroupsPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit people in Unit 4B' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Ana' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('expenses or payments');
+
+    inUse = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Ana' }));
+    expect(await screen.findByText('Removed Ana.')).toHaveFocus();
+    expect(screen.getByText(/^No one yet/)).toBeInTheDocument();
+  });
+
+  it('does not say there are no groups when they failed to load', async () => {
+    mockFetch(() => ({ status: 500, body: { detail: 'The database is down.' } }));
+    render(<GroupsPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('The database is down.');
+    expect(screen.queryByText('No groups yet.')).not.toBeInTheDocument();
   });
 
   it('creates a group and shows it first', async () => {

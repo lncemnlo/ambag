@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { api, ApiError, type Balances, type Expense, type Group } from './api';
@@ -80,6 +81,10 @@ describe('GroupExpenses', () => {
     vi.spyOn(api, 'getBalances').mockRejectedValue(new ApiError('It may have been removed.', 404));
     render(<GroupExpenses group={house} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('It may have been removed.');
+
+    vi.spyOn(api, 'getBalances').mockResolvedValue({ members: [], payments: [] });
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('No expenses yet.')).toBeInTheDocument();
   });
 });
 

@@ -5,6 +5,7 @@
   --ink: #1d231c;
   --muted: #5d665b;
   --line: #dfe3d8;
+  --field: #7d8577;
   --accent: #2f6b3f;
   --on-accent: #ffffff;
   --chip: #e6efe3;
@@ -25,6 +26,7 @@
     --ink: #e6ebe2;
     --muted: #9ea896;
     --line: #2f362c;
+    --field: #778070;
     --accent: #8fd19e;
     --on-accent: #10200f;
     --chip: #243322;
@@ -93,7 +95,7 @@ input,
 select {
   font: inherit;
   padding: 9px 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field);
   border-radius: 8px;
   background: var(--bg);
   color: var(--ink);
@@ -111,6 +113,10 @@ button {
   border: 1px solid var(--accent);
   background: transparent;
   color: var(--accent);
+}
+button.danger {
+  border-color: var(--danger);
+  color: var(--danger);
 }
 button.primary {
   background: var(--accent);
@@ -156,6 +162,13 @@ button:focus-visible {
   flex-basis: 100%;
 }
 
+.people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
 .toggle {
   justify-self: start;
 }
@@ -255,8 +268,8 @@ h3:not(:first-child) {
   color: var(--accent);
   font-size: 0.9rem;
 }
-.added:empty {
-  display: none;
+.added:focus {
+  outline: none;
 }
 
 .lines {

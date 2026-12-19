@@ -48,9 +48,14 @@ export function GroupExpenses({ group }: { group: Group }) {
 
   if (error) {
     return (
-      <p role="alert" className="error">
-        {error}
-      </p>
+      <div className="actions">
+        <p role="alert" className="error">
+          {error}
+        </p>
+        <button type="button" onClick={() => setVersion((v) => v + 1)}>
+          Try again
+        </button>
+      </div>
     );
   }
   if (!data) return <p className="muted">Loading expenses…</p>;

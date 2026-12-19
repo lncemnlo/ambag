@@ -129,4 +129,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ name }),
     }),
+  renameMember: (groupId: number, memberId: number, name: string) =>
+    request<Member>(`/api/groups/${groupId}/members/${memberId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ name }),
+    }),
+  removeMember: (groupId: number, memberId: number) =>
+    request<void>(`/api/groups/${groupId}/members/${memberId}`, { method: 'DELETE' }),
 };
