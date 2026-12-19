@@ -169,6 +169,10 @@ button:focus-visible {
   display: grid;
   gap: 8px;
 }
+/* Name, Rename and Remove fit on one line on a phone. */
+.people input {
+  flex-basis: 90px;
+}
 .toggle {
   justify-self: start;
 }
@@ -223,11 +227,9 @@ h3:not(:first-child) {
   height: 18px;
   accent-color: var(--accent);
 }
-.split-type {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+.expense-form legend {
+  padding: 0;
+  margin-bottom: 4px;
 }
 .expense-form .parts {
   display: grid;

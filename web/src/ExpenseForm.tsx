@@ -207,22 +207,22 @@ export function ExpenseForm({
           />
           {message('spentOn')}
         </div>
-      </div>
-      <div className="split-type">
-        <label htmlFor={id('splitType')}>Split</label>
-        <select
-          id={id('splitType')}
-          value={splitType}
-          onChange={(e) => {
-            setSplitType(e.target.value as SplitType);
-            setValues({});
-            setErrors((found) => ({ ...found, splitWith: undefined }));
-          }}
-        >
-          <option value="EQUAL">Equally</option>
-          <option value="EXACT">By exact amounts</option>
-          <option value="SHARES">By shares</option>
-        </select>
+        <div>
+          <label htmlFor={id('splitType')}>Split</label>
+          <select
+            id={id('splitType')}
+            value={splitType}
+            onChange={(e) => {
+              setSplitType(e.target.value as SplitType);
+              setValues({});
+              setErrors((found) => ({ ...found, splitWith: undefined }));
+            }}
+          >
+            <option value="EQUAL">Equally</option>
+            <option value="EXACT">By exact amounts</option>
+            <option value="SHARES">By shares</option>
+          </select>
+        </div>
       </div>
       {splitType === 'EQUAL' ? (
         <fieldset aria-describedby={errors.splitWith ? `${id('splitWith')}-error` : undefined}>
