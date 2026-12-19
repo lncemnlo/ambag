@@ -95,7 +95,7 @@ function SuggestedPayment({
   );
 }
 
-/** The fewest payments that settle everyone. */
+/** Suggested payments that settle everyone. */
 export function SettleUp({
   groupId,
   payments,

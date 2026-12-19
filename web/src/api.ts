@@ -41,7 +41,7 @@ export interface Payment {
 export interface Balances {
   /** Positive: the group owes this person. Negative: they owe the group. */
   members: { memberId: number; name: string; balanceCentavos: number }[];
-  /** The fewest payments that settle everyone. */
+  /** Suggested payments that settle everyone. */
   payments: {
     fromMemberId: number;
     fromName: string;

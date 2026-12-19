@@ -1,12 +1,14 @@
 # Ambag
 
-Shared expenses for housemates, boarding houses and barkada trips: who paid what, who owes whom, and the fewest payments that settle everyone up.
+Shared expenses for housemates, boarding houses and barkada trips: who paid what, who owes whom, and a short list of payments that settles everyone up.
 
-> **Status: foundations done (M0).** Groups, members and the split and settle-up logic work. Recording expenses and seeing balances arrive in M1. See [docs/PROGRESS.md](docs/PROGRESS.md).
+> **Status: expenses, balances and settling up work (M1).** Custom splits and editing come next (M2). See [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## What works now
 
 - **Groups and people:** create a group ("Unit 4B", "Siargao 2026") and add the people in it. Names are unique per group, ignoring case, and enforced by the database too.
+- **Expenses:** record what was bought, who paid, the date and who shares it.
+- **Balances and settling up:** see who gets money back and who owes, record a suggested payment in full or in part, and undo a mistake.
 - **Split calculator:** splits an amount in centavos equally; leftover centavos go one each to the first people, so the shares always add up exactly (₱100 among 3 is ₱33.34 + ₱33.33 + ₱33.33).
 - **Settle-up planner:** turns everyone's balance into suggested payments, biggest debts first, settling the group in at most *n − 1* payments.
 - **Quality:** the money logic has unit tests plus 3,000 randomized checks; API tests run against a real PostgreSQL database built by Flyway; React tests with Vitest; CI for both.
@@ -24,7 +26,7 @@ Shared expenses for housemates, boarding houses and barkada trips: who paid what
 
 ```
 ambag/
-├── api/    Spring Boot app: group/ (entities, API), money/ (split and settle-up logic), web/ (errors)
+├── api/    Spring Boot app: group/ and expense/ (API), money/ (split and settle-up logic), web/ (errors)
 ├── web/    React + Vite app
 └── docs/   Spec and progress log
 ```

@@ -145,7 +145,7 @@ public class ExpenseService {
         }
     }
 
-    /** FR-04 and FR-05: each member's net balance and the fewest payments that settle everyone. */
+    /** FR-04 and FR-05: each member's net balance and suggested payments that settle everyone. */
     @Transactional(readOnly = true)
     public BalancesResponse balances(long groupId) {
         Map<Long, String> members = membersOf(groupId);

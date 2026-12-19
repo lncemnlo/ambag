@@ -1,8 +1,8 @@
 # Ambag — Specification
 
-**Ambag** ("contribution" or "share" in Filipino) keeps track of shared expenses in a household, a boarding house or a barkada trip: who paid what, who owes whom, and the fewest payments that settle everyone up.
+**Ambag** ("contribution" or "share" in Filipino) keeps track of shared expenses in a household, a boarding house or a barkada trip: who paid what, who owes whom, and a short list of payments that settles everyone up.
 
-Status: foundations (M0) in progress. See [PROGRESS.md](PROGRESS.md).
+Status: M1 done, M2 in progress. See [PROGRESS.md](PROGRESS.md).
 
 ## 1. Problem
 
@@ -22,7 +22,7 @@ Housemates split rent, electricity, water and groceries; friends split a beach t
 | F1 | Groups with a name (e.g. "Unit 4B", "Siargao 2026") | v1 (M0) |
 | F2 | Members of a group | v1 (M0) |
 | F3 | Split calculator: equal split, with the leftover centavos assigned fairly | v1 (M0, logic) |
-| F4 | Settle-up planner: net balances → fewest payments | v1 (M0, logic) |
+| F4 | Settle-up planner: net balances → at most *n − 1* payments | v1 (M0, logic) |
 | F5 | Record an expense: description, amount, paid by, split equally among chosen members | v1 (M1) |
 | F6 | Group balances and suggested payments | v1 (M1) |
 | F7 | Record a settle-up payment | v1 (M1) |
@@ -36,7 +36,7 @@ Housemates split rent, electricity, water and groceries; friends split a beach t
 - **FR-02** A group name is 1–60 characters. A member name is 1–40 characters and unique in its group, ignoring case.
 - **FR-03** An equal split gives every member `amount / n` centavos; the remaining `amount mod n` centavos go one each to the first members in a stable order, so the shares always add up to the amount exactly.
 - **FR-04** A member's net balance = what they paid − their shares + payments sent − payments received. The balances in a group always sum to zero.
-- **FR-05** The settle-up planner turns balances into payments from debtors to creditors, largest first, so each payment fully settles at least one person; with *n* people owing or owed, it suggests at most *n − 1* payments.
+- **FR-05** The settle-up planner turns balances into payments from debtors to creditors, largest first, so each payment fully settles at least one person; with *n* people owing or owed, it suggests at most *n − 1* payments. That is a short list, not always the shortest possible: finding the true minimum means checking every way to group people whose debts cancel out.
 - **FR-06** A member with expenses or payments can't be removed (M1).
 - **FR-07** API errors return RFC 7807 problem details with a message a person can act on.
 
