@@ -14,7 +14,7 @@ public final class GroupDtos {
                     @Size(max = 60, message = "Keep the group name to 60 characters.")
                     String name) {}
 
-    public record AddMemberRequest(
+    public record MemberRequest(
             @NotBlank(message = "Enter the person's name.")
                     @Size(max = 40, message = "Keep the name to 40 characters.")
                     String name) {}

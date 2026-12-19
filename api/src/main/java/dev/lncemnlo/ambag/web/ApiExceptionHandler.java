@@ -2,6 +2,7 @@ package dev.lncemnlo.ambag.web;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -29,6 +30,18 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         if (e.getField() != null) {
             problem.setProperty("errors", Map.of(e.getField(), e.getMessage()));
         }
+        return problem;
+    }
+
+    /**
+     * A database rule stopped a change the service had already checked: two people changed the same
+     * group at the same moment.
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ProblemDetail handle(DataIntegrityViolationException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.CONFLICT, "Someone else changed this group at the same time. Reload and try again.");
+        problem.setTitle("Changed by someone else");
         return problem;
     }
 
