@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -38,6 +39,18 @@ public class ExpenseController {
     @GetMapping("/expenses")
     public List<ExpenseResponse> list(@PathVariable long groupId) {
         return service.list(groupId);
+    }
+
+    @PutMapping("/expenses/{expenseId}")
+    public ExpenseResponse update(
+            @PathVariable long groupId, @PathVariable long expenseId, @Valid @RequestBody ExpenseRequest request) {
+        return service.update(groupId, expenseId, request);
+    }
+
+    @DeleteMapping("/expenses/{expenseId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable long groupId, @PathVariable long expenseId) {
+        service.delete(groupId, expenseId);
     }
 
     @PostMapping("/payments")

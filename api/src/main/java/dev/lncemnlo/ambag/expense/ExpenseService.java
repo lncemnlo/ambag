@@ -58,6 +58,49 @@ public class ExpenseService {
         return new ExpenseResponse(id, description, request.amountCentavos(), request.paidBy(), spentOn, type, shares);
     }
 
+    /** Replaces the whole expense, split included. Without a date, it keeps the one it has. */
+    @Transactional
+    public ExpenseResponse update(long groupId, long expenseId, ExpenseRequest request) {
+        Map<Long, String> members = membersOf(groupId);
+        checkPayer(members, request);
+        SplitType type = splitTypeOf(request);
+        List<ShareResponse> shares = split(members, request);
+        String description = request.description().strip();
+
+        // The update locks the row, so two edits at once can't mix their shares.
+        LocalDate spentOn = jdbc
+                .query(
+                        "UPDATE expenses SET paid_by = ?, description = ?, amount_centavos = ?,"
+                                + " spent_on = COALESCE(?::date, spent_on), split_type = ?"
+                                + " WHERE id = ? AND group_id = ? RETURNING spent_on",
+                        (rs, n) -> rs.getObject(1, LocalDate.class),
+                        request.paidBy(),
+                        description,
+                        request.amountCentavos(),
+                        request.spentOn(),
+                        type.name(),
+                        expenseId,
+                        groupId)
+                .stream()
+                .findFirst()
+                .orElseThrow(ExpenseService::expenseNotFound);
+        jdbc.update("DELETE FROM expense_shares WHERE expense_id = ?", expenseId);
+        insertShares(expenseId, shares);
+        return new ExpenseResponse(
+                expenseId, description, request.amountCentavos(), request.paidBy(), spentOn, type, shares);
+    }
+
+    @Transactional
+    public void delete(long groupId, long expenseId) {
+        if (jdbc.update("DELETE FROM expenses WHERE id = ? AND group_id = ?", expenseId, groupId) == 0) {
+            throw expenseNotFound();
+        }
+    }
+
+    private static ApiException expenseNotFound() {
+        return new ApiException(HttpStatus.NOT_FOUND, "Expense not found", "It may have been deleted already.");
+    }
+
     private void insertShares(long expenseId, List<ShareResponse> shares) {
         shares.forEach(share -> jdbc.update(
                 "INSERT INTO expense_shares (expense_id, member_id, share_centavos, weight) VALUES (?, ?, ?, ?)",
